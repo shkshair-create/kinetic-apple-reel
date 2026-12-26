@@ -8,3 +8,13 @@ A silent, seven-second vertical motion-graphics sample, rendered on GitHub Actio
 - [Fronalpstock big](https://commons.wikimedia.org/wiki/File:Fronalpstock_big.jpg) — Hannes Röst. [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Cropped to portrait, animated and graded. The adapted visual composition is available under CC BY-SA 3.0.
 
 Download the MP4 archive from the successful render run in Actions.
+
+
+## Ilm roshni hai
+
+A 7.5-second silent vertical reel. The server-side Pillow/FFmpeg workflow renders at 1080 × 1920 and 60 fps.
+
+- [Open book](https://commons.wikimedia.org/wiki/File:Book_06392_20040730154057.jpg) — Nevit Dilmen, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Masked, cropped, color-graded and animated.
+- [Milky Way during the Perseids over Oeschinensee](https://commons.wikimedia.org/wiki/File:035_Vertical_panorama_of_the_Milky_Way_during_Perseids_seen_from_Oeschinensee_Photo_by_Giles_Laurent.jpg) — © Giles Laurent (gileslaurent.com), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Cropped, color-graded and animated.
+
+The adapted imagery in this reel is shared under CC BY-SA 4.0.
