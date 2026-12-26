@@ -1,0 +1,59 @@
+name: Render Ilm roshni hai
+on:
+  push:
+    paths: ['.github/workflows/ilm.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Render and verify
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg python3-pil fonts-liberation2
+          curl -fL --retry 3 -A 'KineticReel/2.0 (GitHub Actions film sample)' 'https://upload.wikimedia.org/wikipedia/commons/8/8c/Book_06392_20040730154057.jpg' -o book.jpg
+          curl -fL --retry 3 -A 'KineticReel/2.0 (GitHub Actions film sample)' 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/035_Vertical_panorama_of_the_Milky_Way_during_Perseids_seen_from_Oeschinensee_Photo_by_Giles_Laurent.jpg/1280px-035_Vertical_panorama_of_the_Milky_Way_during_Perseids_seen_from_Oeschinensee_Photo_by_Giles_Laurent.jpg' -o sky.jpg
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont, ImageFilter
+          import math, subprocess, json
+          W,H,F=1080,1920,60
+          sky=Image.open('sky.jpg').convert('RGB').point([int(i*.88+5) for i in range(256)]+[int(i*.77+3) for i in range(256)]+[int(i*.73+4) for i in range(256)])
+          book=Image.open('book.jpg').convert('RGB').resize((960,720)).point([min(255,int(i*1.27+8)) for i in range(256)]+[min(255,int(i*1.13+4)) for i in range(256)]+[min(255,int(i*.96+1)) for i in range(256)]).convert('RGBA')
+          alpha=Image.new('L',book.size)
+          ImageDraw.Draw(alpha).polygon([(18,558),(38,485),(71,355),(109,224),(139,146),(150,143),(173,142),(181,128),(215,124),(230,93),(252,88),(298,87),(347,91),(386,99),(415,110),(442,125),(461,145),(470,172),(472,194),(509,185),(553,179),(598,177),(646,177),(701,175),(742,171),(759,168),(772,201),(804,279),(846,376),(891,478),(918,538),(920,554),(913,578),(788,593),(660,605),(534,614),(477,614),(472,590),(433,580),(379,566),(324,560),(252,553),(196,552),(120,553),(57,559)],fill=255)
+          book.putalpha(alpha.filter(ImageFilter.GaussianBlur(1.2))); book=book.crop(book.getbbox())
+          mask=Image.new('L',(270,480)); mask.putdata([int(45+108*min(1,((x-135)/165)**2+((y-230)/260)**2)+24*max(0,1-y/180)) for y in range(480) for x in range(270)])
+          shade=Image.new('RGBA',(W,H),(12,7,13));shade.putalpha(mask.resize((W,H),Image.Resampling.BILINEAR))
+          font='/usr/share/fonts/truetype/liberation2/LiberationSerif-'
+          out='ilm-roshni-hai.mp4'
+          p=subprocess.Popen(['ffmpeg','-v','warning','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1080x1920','-r',str(F),'-i','-','-an','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out],stdin=subprocess.PIPE)
+          def clamp(t):return max(0,min(1,t))
+          def smooth(t):t=clamp(t);return t*t*(3-2*t)
+          for n in range(F*15//2):
+              t=n/F; q=smooth(t/7.5); sw,sh=sky.size; h=sh/(1.025+.14*q); w=h*W/H; cx=sw*(.51-.055*q); cy=sh*(.5-.006*q)
+              im=sky.resize((W,H),Image.Resampling.BICUBIC,box=(cx-w/2,cy-h/2,cx+w/2,cy+h/2)).convert('RGBA'); im.alpha_composite(shade)
+              a=max(0,t-.16); spring=1-math.exp(-4.4*a)*math.cos(8*a); size=int(790*(.72+.28*spring)+24*q)
+              ob=book.resize((size,round(size*book.height/book.width)),Image.Resampling.BICUBIC).rotate(-6+2.6*spring+1.8*math.sin(t*.76),resample=Image.Resampling.BICUBIC,expand=True)
+              op=smooth(a/.55); al=ob.getchannel('A').point(lambda v:int(v*op));ob.putalpha(al)
+              px=int(540-ob.width/2+19*math.sin(t*.8));py=int(1330-ob.height/2+190*(1-spring)-27*q)
+              shadow=Image.new('RGBA',ob.size,(8,5,12));shadow.putalpha(al.filter(ImageFilter.GaussianBlur(24)).point(lambda v:int(v*.55)));im.alpha_composite(shadow,(px+8,py+26));im.alpha_composite(ob,(px,py))
+              ink=Image.new('RGBA',(W,H));d=ImageDraw.Draw(ink)
+              for word,when,base,y,face,color in [('Ilm',.65,126,340,'Regular',(255,232,196)),('roshni',1.31,217,548,'Italic',(255,220,153)),('hai',2.08,116,755,'Regular',(255,232,196))]:
+                  k=smooth((t-when)/.82)
+                  if k<=0:continue
+                  f=ImageFont.truetype(font+face+'.ttf',int(base*(.74+.26*k))); gap=2+18*(1-k); widths=[d.textlength(c,font=f) for c in word]; x=(W-sum(widths)-gap*(len(word)-1))/2
+                  for ch,width in zip(word,widths):
+                      pos=(x,y+75*(1-k));d.text((x+2,pos[1]+4),ch,font=f,anchor='ls',fill=(17,10,18,int(185*k)));d.text(pos,ch,font=f,anchor='ls',fill=(*color,int(255*k)));x+=width+gap
+              im.alpha_composite(ink);p.stdin.write(im.convert('RGB').tobytes())
+          p.stdin.close();assert p.wait()==0
+          j=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',out]));[v]=j['streams'];assert (v['codec_type'],v['width'],v['height'],v['r_frame_rate'])==('video',1080,1920,'60/1');assert float(j['format']['duration'])==7.5
+          print('Verified: 1080x1920, 60 fps, 7.5 s, no audio stream')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ilm-roshni-hai-mp4
+          path: ilm-roshni-hai.mp4
+          if-no-files-found: error
