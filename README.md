@@ -47,3 +47,8 @@ The adapted reel is shared under CC BY-SA 3.0.
 ## Yaadgaar · V6
 
 The three approved scene images are AI-generated: [orchard](photo-33e19a6d.jpg), [orange close-up](photo-75acfb6f.jpg), and [juice burst](photo-37abee28.jpg). Pillow and FFmpeg animate them as three 2.5-second beats with one typography and motion style. Output: silent 1080 × 1920 MP4, 30 fps.
+
+
+## Yaadgaar · V8
+
+The three approved character keyframes are AI-generated: [walking, head down](photo-fbc8aeaf.jpg), [mid-turn](photo-d9eaec06.jpg), and [smile](photo-d71a14d6.jpg). The character is isolated and animated over one warm orchard background. Server-side render: 7.5 seconds, 1080×1920, 30 fps, silent.
