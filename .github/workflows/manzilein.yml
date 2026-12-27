@@ -1,0 +1,58 @@
+name: Render Manzilein door nahi
+on:
+  push:
+    paths: ['.github/workflows/manzilein.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Render and validate
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg python3-pil python3-opencv fonts-liberation2
+          curl -fL --retry 3 -A 'KineticReel/3.0 (GitHub Actions film sample)' 'https://upload.wikimedia.org/wikipedia/commons/7/7e/Hot_air_balloon_at_sunrise_over_Cappadocia%2C_Turkey.JPG' -o sunrise.jpg
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image,ImageDraw,ImageFont,ImageFilter
+          import cv2,numpy as np,math,subprocess,json
+          W,H,F=1080,1920,60
+          src=Image.open('sunrise.jpg').convert('RGB').resize((1920,1280),Image.Resampling.LANCZOS)
+          m=Image.new('L',src.size);d=ImageDraw.Draw(m)
+          d.polygon([(2*x,2*y) for x,y in [(415,370),(430,372),(442,378),(450,388),(453,403),(450,415),(444,426),(433,437),(420,449),(419,455),(419,459),(411,459),(411,454),(410,450),(399,439),(389,428),(381,415),(378,403),(378,393),(384,382),(393,375),(404,371)]],fill=255)
+          balloon=src.convert('RGBA');balloon.putalpha(m.filter(ImageFilter.GaussianBlur(1.2)));balloon=balloon.crop(balloon.getbbox())
+          clean=Image.fromarray(cv2.inpaint(np.array(src),np.array(m.filter(ImageFilter.MaxFilter(17))),8,cv2.INPAINT_TELEA))
+          ridge=Image.new('L',src.size); ImageDraw.Draw(ridge).polygon([(2*x,2*y) for x,y in [(0,527),(170,513),(280,500),(350,486),(460,470),(580,469),(690,469),(810,478),(960,479),(960,640),(0,640)]],fill=255);ridge=ridge.filter(ImageFilter.GaussianBlur(22))
+          vign=Image.new('L',(270,480));vign.putdata([int(104*min(1,((x-135)/165)**2+((y-235)/265)**2)+55*max(0,1-y/195)) for y in range(480) for x in range(270)]); dark=Image.new('RGBA',(W,H),(30,17,25));dark.putalpha(vign.resize((W,H),Image.Resampling.BILINEAR))
+          fog=Image.new('L',(270,480));fog.putdata([int(36*math.exp(-((y-338)/34)**2-((x-131)/155)**2)) for y in range(480) for x in range(270)]);mist=Image.new('RGBA',(W,H),(248,203,152));mist.putalpha(fog.resize((W,H),Image.Resampling.BILINEAR))
+          font='/usr/share/fonts/truetype/liberation2/LiberationSerif-';out='manzilein-door-nahi.mp4'
+          p=subprocess.Popen(['ffmpeg','-v','warning','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1080x1920','-r','60','-i','-','-an','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-movflags','+faststart',out],stdin=subprocess.PIPE)
+          def sm(v):v=max(0,min(1,v));return v*v*(3-2*v)
+          def shot(im,q,depth):
+              h=1240/(1+q*(.105+.055*depth));w=h*W/H;cx=825+q*(28+41*depth);cy=640-9*q
+              return im.resize((W,H),Image.Resampling.BILINEAR,box=(cx-w/2,cy-h/2,cx+w/2,cy+h/2))
+          for n in range(450):
+              t=n/F;q=sm(t/7.5);im=shot(clean,q,0).convert('RGBA'); fg=shot(clean,q,1).convert('RGBA');fg.putalpha(shot(ridge,q,1))
+              if t>1.18:
+                  a=t-1.18;k=sm(a/2.75);spring=math.exp(-1.9*a)*math.sin(6*a);s=int(120+95*k+13*spring); ob=balloon.resize((s,int(s*balloon.height/balloon.width)),Image.Resampling.BICUBIC).rotate(2.8*math.sin(t*1.5),Image.Resampling.BICUBIC,expand=True)
+                  ob.putalpha(ob.getchannel('A').point(lambda x:int(x*sm(a/.65)))); tint=Image.new('RGBA',ob.size,(221,165,105));tint.putalpha(ob.getchannel('A'));ob=Image.blend(ob,tint,.12)
+                  im.alpha_composite(ob,(int(765-115*k+15*math.sin(t)),int(1460-620*k-20*spring)))
+              im.alpha_composite(fg);im.alpha_composite(mist);im.alpha_composite(dark)
+              ink=Image.new('RGBA',(W,H)); d=ImageDraw.Draw(ink)
+              for word,start,base,y,face in [('Manzilein',2.28,157,319,'Regular'),('door',3.06,194,507,'Italic'),('nahi',3.82,131,664,'Regular')]:
+                  z=sm((t-start)/.83)
+                  if not z:continue
+                  f=ImageFont.truetype(font+face+'.ttf',int(base*(.83+.17*z)));gap=2+13*(1-z); lengths=[d.textlength(ch,font=f) for ch in word];x=(W-sum(lengths)-gap*(len(word)-1))/2
+                  for ch,l in zip(word,lengths):
+                      yy=y+50*(1-z);d.text((x+2,yy+4),ch,font=f,anchor='ls',fill=(34,18,24,int(190*z)));d.text((x,yy),ch,font=f,anchor='ls',fill=(255,236,197,int(255*z)));x+=l+gap
+              im.alpha_composite(ink);p.stdin.write(im.convert('RGB').tobytes())
+          p.stdin.close();assert p.wait()==0
+          j=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',out]));[v]=j['streams'];assert (v['codec_type'],v['width'],v['height'],v['r_frame_rate'])==('video',1080,1920,'60/1');assert float(j['format']['duration'])==7.5
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manzilein-door-nahi-mp4
+          path: manzilein-door-nahi.mp4
+          if-no-files-found: error
