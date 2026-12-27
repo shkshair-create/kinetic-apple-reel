@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - photo-f3cff49b.jpg
+      - .github/workflows/doc_v1.yml
 permissions:
   contents: read
 jobs:
@@ -17,8 +18,8 @@ jobs:
           python-version: '3.12'
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
-          pip install pillow edge-tts
+          sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
+          pip install pillow edge-tts gTTS
       - name: Render and verify documentary
         run: |
           cat > /tmp/render_doc.py <<'PY'
@@ -70,7 +71,21 @@ jobs:
                       except Exception:
                           if attempt==2: raise
                           await asyncio.sleep(2)
-          asyncio.run(voice())
+          try:
+              asyncio.run(voice())
+              print('NARRATOR: Edge TTS hi-IN-MadhurNeural',flush=True)
+          except Exception as exc:
+              print('Edge TTS unavailable:',type(exc).__name__,flush=True)
+              from gtts import gTTS
+              try:
+                  for i,(_,_,text) in enumerate(lines):
+                      gTTS(text,lang='hi',timeout=12).save(f'vo{i}.mp3')
+                  print('NARRATOR: Google Hindi fallback',flush=True)
+              except Exception:
+                  for i,(_,_,text) in enumerate(lines):
+                      sp.run(['espeak-ng','-v','hi','-s','145','-w','fallback.wav',text],check=True)
+                      ff('-i','fallback.wav',f'vo{i}.mp3')
+                  print('NARRATOR: offline Hindi fallback',flush=True)
           rate=24000; rng=random.Random(31); cues=[0,3,6,9,12,15,18,22,24,27,31,34]
           with wave.open('score.wav','wb') as w:
               w.setparams((1,2,rate,0,'NONE','not compressed'))
