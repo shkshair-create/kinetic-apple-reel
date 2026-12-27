@@ -1,0 +1,47 @@
+name: Render Sunehri Shaam
+on:
+  push:
+    paths: ['.github/workflows/sunehri.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Render and validate
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg python3-pil fonts-dejavu-core
+          curl -fL --retry 3 -A 'KineticReel/4.0 (GitHub Actions film sample)' 'https://upload.wikimedia.org/wikipedia/commons/c/c5/Field_of_Sunflowers_%2829050760887%29.jpg' -o field.jpg
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image,ImageDraw,ImageFont
+          import math,subprocess,json
+          W,H=1080,1920
+          src=Image.open('field.jpg').convert('RGB');sw,sh=src.size
+          shade=Image.new('RGBA',(W,H));sd=ImageDraw.Draw(shade)
+          for y in range(H):sd.line((0,y,W,y),fill=(21,15,21,int(120*max(0,1-y/1010)+39*max(0,(y-1550)/370))))
+          serif='/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf'
+          fonts=[ImageFont.truetype(serif,120),ImageFont.truetype(serif,149)]
+          out='sunehri-shaam.mp4'
+          p=subprocess.Popen(['ffmpeg','-v','warning','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1080x1920','-r','30','-i','-','-an','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out],stdin=subprocess.PIPE)
+          def sm(v):v=max(0,min(1,v));return v*v*(3-2*v)
+          for n in range(210):
+              t=n/30;k=sm(t/2.55);g=sm(t/7);ch=sh/(1.035+.095*g);cw=ch*W/H;cx=sw*(.409+.221*k+.008*g);cy=sh*.5
+              im=src.resize((W,H),Image.Resampling.BICUBIC,box=(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2)).convert('RGBA');im.alpha_composite(shade)
+              ink=Image.new('RGBA',(W,H));d=ImageDraw.Draw(ink)
+              for j,word in enumerate(('Sunehri','shaam')):
+                  z=sm((t-(.67+.70*j))/.72);y=329+158*j+52*(1-z)
+                  if z:
+                      d.text((542,y+5),word,font=fonts[j],anchor='mm',fill=(26,17,15,int(168*z)))
+                      d.text((540,y),word,font=fonts[j],anchor='mm',fill=(255,239,211,int(255*z)))
+              im.alpha_composite(ink);p.stdin.write(im.convert('RGB').tobytes())
+          p.stdin.close();assert p.wait()==0
+          j=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',out]));[v]=j['streams'];assert (v['codec_type'],v['width'],v['height'],v['r_frame_rate'])==('video',1080,1920,'30/1');assert float(j['format']['duration'])==7
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sunehri-shaam-mp4
+          path: sunehri-shaam.mp4
+          if-no-files-found: error
