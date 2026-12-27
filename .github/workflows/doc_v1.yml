@@ -28,7 +28,7 @@ jobs:
           import edge_tts
           F='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
           def ff(*args): sp.run(['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',*map(str,args)],check=True)
-          shots=[('25d11d5f',2,'DULHAN KA|GEHNA GAYAB'),('037800da',2,'HYDERABAD'),('25d11d5f',3,'SHAADI KI RAAT'),('249908ed',3,'GEHNA GAYAB'),('2e3e9f36',3,'DIBBA KHAALI'),('a0a7bde5',3,'POLICE KI JAANCH'),('a86660dd',4,'CCTV / CAM 03'),('037800da',2,'SURAG MILA'),('db8a463b',3,'BUS STAND'),('cd5ea314',3,'SANDIGDH PAKDI GAYI'),('f3cff49b',3,'GEHNA WAPAS'),('f3cff49b',1,'CASE BAND')]
+          shots=[('25d11d5f',2,'DULHAN KA|GEHNA GAYAB'),('037800da',2,'HYDERABAD'),('25d11d5f',3,'SHAADI KI RAAT'),('249908ed',3,'GEHNA GAYAB'),('2e3e9f36',3,'DIBBA KHAALI'),('a0a7bde5',3,'POLICE KI JAANCH'),('a86660dd',4,'CAM 03'),('037800da',2,'SURAG MILA'),('db8a463b',3,'BUS STAND'),('cd5ea314',3,'SANDIGDH PAKDI GAYI'),('f3cff49b',3,'GEHNA WAPAS'),('f3cff49b',1,'CASE BAND')]
           open('stamp.txt','w').write('03:57 AM')
           for n,(key,dur,caption) in enumerate(shots):
               im=Image.open('photo-'+key+'.jpg').convert('RGB')
@@ -36,29 +36,32 @@ jobs:
                   im=im.crop((0,55,im.width,im.height))
                   im=ImageOps.colorize(ImageOps.grayscale(im),'#031208','#a5c6a3')
               im=ImageOps.fit(im,(1080,1920))
-              im=ImageEnhance.Brightness(im).enhance(.38 if n in (0,11) else .83)
+              im=ImageEnhance.Brightness(im).enhance(.77 if n in (0,11) else 1.18)
+              im=ImageEnhance.Contrast(im).enhance(1.06)
               im.save('plate.png')
               overlay=Image.new('RGBA',(1080,1920)); draw=ImageDraw.Draw(overlay)
-              for y in range(480): draw.line((0,y,1080,y),fill=(3,7,12,int(186*(1-y/480)**2)))
-              draw.text((66,64),'CASE 01   /   FICTIONAL REENACTMENT',font=ImageFont.truetype(F,27),fill='#f8ebd6')
+              for y in range(480): draw.line((0,y,1080,y),fill=(3,7,12,int(146*(1-y/480)**2)))
+              draw.text((66,64),'CASE 01' if n==6 else 'CASE 01   /   FICTIONAL REENACTMENT',font=ImageFont.truetype(F,27),fill='#f8ebd6')
               if n==6:
-                  for y in range(0,1920,6): draw.line((0,y,1080,y),fill=(0,10,0,45),width=2)
+                  for y in range(0,1920,9): draw.line((0,y,1080,y),fill=(0,10,0,20),width=1)
               overlay.save('layer.png')
-              filters=f"scale=2160:3840,zoompan=z='1.04+0.09*on/{dur*30}+0.14*exp(-on/3)+0.09*exp(-(max(0,{dur*30}-1-on))/3)':x='iw/2-iw/zoom/2+{(-1)**n}*24*sin(on/40)+{11 if n in (3,4,6,9) else 0}*sin(on*2)*exp(-on/11)':y='ih/2-ih/zoom/2+{9 if n in (3,4,6,9) else 0}*cos(on*1.3)*exp(-on/9)':d={dur*30}:s=1080x1920:fps=30,noise=alls={16 if n==6 else 4}:allf=t+u"
+              filters=f"scale=2160:3840,zoompan=z='1.04+0.09*on/{dur*30}+0.14*exp(-on/3)+0.09*exp(-(max(0,{dur*30}-1-on))/3)':x='iw/2-iw/zoom/2+{(-1)**n}*24*sin(on/40)+{105 if n in (2,5,7,8,9) else 0}*(-1)**{n}*exp(-on/2)+{11 if n in (3,4,6,9) else 0}*sin(on*2)*exp(-on/11)':y='ih/2-ih/zoom/2+{9 if n in (3,4,6,9) else 0}*cos(on*1.3)*exp(-on/9)':d={dur*30}:s=1080x1920:fps=30,noise=alls={6 if n==6 else 2}:allf=t+u"
               if n in (1,7): filters+=f",drawtext=fontfile={F}:text='●':fontsize=38:fontcolor=0xff684d:x='835-635*min(t/{dur},0.52)/0.52+650*max(0,t/{dur}-0.52)/0.48':y='230+1250*t/{dur}':shadowcolor=red:shadowx=3:shadowy=3"
               graph='[0:v]'+filters+'[bg];[bg][1:v]overlay=0:0,format=yuv420p'
-              if n in (1,3,7,10): graph+=',fade=t=in:st=0:d=0.095:color=0xf7ddae'
-              if n in (5,6,8,9):
-                  graph+=",drawbox=x=0:y=590:w=iw:h=17:color=0x61ffc6@0.4:t=fill:enable='lt(t,0.11)',drawbox=x=0:y=1310:w=iw:h=52:color=black@0.55:t=fill:enable='lt(t,0.075)'"
+              if n in (1,2,3,5,7,8,9,10):
+                  graph+=f",gblur=sigma={7 if n in (2,5,7,8,9) else 3}:sigmaV=1.1:enable='lt(t,0.115)'"
+              if n in (3,10): graph+=',fade=t=in:st=0:d=0.08:color=0xfff5e9'
+              if n in (6,11): graph+=',fade=t=in:st=0:d=0.15:color=black'
+              if n in (5,10): graph+=f',fade=t=out:st={dur-.13}:d=0.13:color=black'
               if n==6:
-                  graph+=f",drawtext=fontfile={F}:textfile=stamp.txt:fontsize=52:fontcolor=0xc6ffce:box=1:boxcolor=0x0e2119@0.9:boxborderw=14:x=65:y='1550+22*exp(-t*14)':enable='gte(t,0.16)',drawtext=fontfile={F}:text='REC':fontsize=31:fontcolor=0xff6368:x=66:y=1478:enable='lt(mod(t,1),0.7)'"
+                  graph+=f",drawtext=fontfile={F}:textfile=stamp.txt:fontsize=52:fontcolor=0xf4eee4:box=1:boxcolor=0x141718@0.9:boxborderw=14:x=65:y='1550+22*exp(-t*14)':enable='gte(t,0.16)',drawtext=fontfile={F}:text='REC':fontsize=31:fontcolor=0xf4eee4:x=66:y=1478:enable='lt(mod(t,1),0.7)'"
               words=caption.split('|') if '|' in caption else caption.split(' ')
               if '|' not in caption: words=[' '.join(words[:j+1]) for j in range(len(words))]
               for j,line in enumerate(words):
                   y=(735+j*120 if n in (0,11) else 170)
-                  size=94 if n in (0,11) else 65
+                  size=104 if n in (0,11) else (46 if n==6 else 65)
                   enable=f'gte(t,{j*.22})' if '|' in caption else (f'between(t,{j*.22},{(j+1)*.22-.001})' if j<len(words)-1 else f'gte(t,{j*.22})')
-                  graph+=f",drawtext=fontfile={F}:text='{line}':fontsize={size}:fontcolor={'0xffbe62' if j==len(words)-1 else 'white'}:x=(w-tw)/2:y={y}:borderw=3:bordercolor=black:enable='{enable}'"
+                  graph+=f",drawtext=fontfile={F}:text='{line}':fontsize={size}:fontcolor={'0xf0d4a6' if n==0 and j==1 else '0xf7f1e7'}:x=(w-tw)/2:y={y}:borderw=2:bordercolor=0x131516:shadowx=3:shadowy=5:shadowcolor=0x050609@0.7:enable='{enable}'"
               ff('-i','plate.png','-i','layer.png','-filter_complex_threads',2,'-filter_complex',graph,'-t',dur,'-an','-c:v','libx264','-threads',4,'-preset','veryfast','-crf',27,f's{n}.mp4')
           open('shots.txt','w').write(''.join(f"file s{n}.mp4\n" for n in range(len(shots))))
           ff('-f','concat','-safe',0,'-i','shots.txt','-c','copy','visual.mp4')
@@ -93,12 +96,12 @@ jobs:
               room='29|43|115:0.075|0.055|0.13' if i in (3,10) else '29|43:0.075|0.055'
               graph.append(f'[{i+2}:a]atempo={tempo:.3f},highpass=f=65,bass=f=125:g=3.6,acompressor=threshold=0.12:ratio=2.2:attack=12:release=100:makeup=1.35,pan=stereo|c0=c0|c1=c0,adelay=0|9,aecho=0.92:0.92:{room},atrim=duration={slot},afade=t=out:st={slot-.055}:d=0.055,adelay={round(start*1000)}:all=1[v{i}]');pads.append(f'[v{i}]')
           graph.append(''.join(pads)+f'amix=inputs={len(pads)}:duration=first:normalize=0,alimiter=limit=0.9[a]')
-          ff(*args,'-filter_complex',';'.join(graph),'-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart','Dulhan-ka-Gehna-Asad.mp4')
+          ff(*args,'-filter_complex',';'.join(graph),'-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart','Dulhan-ka-Gehna-Cinematic.mp4')
           PY
           python /tmp/render_doc.py
-          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate:format=duration Dulhan-ka-Gehna-Asad.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate:format=duration Dulhan-ka-Gehna-Cinematic.mp4
       - uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: Dulhan-ka-Gehna-Asad.mp4
+          path: Dulhan-ka-Gehna-Cinematic.mp4
           if-no-files-found: error
