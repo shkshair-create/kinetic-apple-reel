@@ -1,0 +1,99 @@
+name: Dulhan ka Gehna documentary
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - photo-f3cff49b.jpg
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install pillow edge-tts
+      - name: Render and verify documentary
+        run: |
+          cat > /tmp/render_doc.py <<'PY'
+          import math, subprocess as sp, wave, array, random, asyncio
+          from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageEnhance
+          import edge_tts
+          F='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+          def ff(*args): sp.run(['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',*map(str,args)],check=True)
+          shots=[('25d11d5f',3,'DULHAN KA|GEHNA GAYAB'),('037800da',3,'HYDERABAD'),('25d11d5f',3,'SHAADI KI RAAT'),('249908ed',3,'GEHNA GAYAB'),('2e3e9f36',3,'DIBBA KHAALI'),('a0a7bde5',3,'POLICE KI JAANCH'),('a86660dd',4,'CCTV / CAM 03'),('037800da',2,'SURAG MILA'),('db8a463b',3,'BUS STAND'),('cd5ea314',4,'SANDIGDH PAKDI GAYI'),('f3cff49b',3,'GEHNA WAPAS'),('f3cff49b',1,'CASE BAND')]
+          open('stamp.txt','w').write('03:57 AM')
+          for n,(key,dur,caption) in enumerate(shots):
+              im=Image.open('photo-'+key+'.jpg').convert('RGB')
+              if n==6:
+                  im=im.crop((0,55,im.width,im.height))
+                  im=ImageOps.colorize(ImageOps.grayscale(im),'#031208','#a5c6a3')
+              im=ImageOps.fit(im,(1080,1920))
+              im=ImageEnhance.Brightness(im).enhance(.38 if n in (0,11) else .83)
+              im.save('plate.png')
+              overlay=Image.new('RGBA',(1080,1920)); draw=ImageDraw.Draw(overlay)
+              for y in range(480): draw.line((0,y,1080,y),fill=(3,7,12,int(186*(1-y/480)**2)))
+              draw.text((66,64),'CASE 01   /   FICTIONAL REENACTMENT',font=ImageFont.truetype(F,27),fill='#f8ebd6')
+              if n==6:
+                  for y in range(0,1920,6): draw.line((0,y,1080,y),fill=(0,10,0,45),width=2)
+              overlay.save('layer.png')
+              filters=f"scale=2160:3840,zoompan=z='1.04+0.09*on/{dur*30}+0.14*exp(-on/3)+0.09*exp(-(max(0,{dur*30}-1-on))/3)':x='iw/2-iw/zoom/2+{(-1)**n}*24*sin(on/40)+{11 if n in (3,4,6,9) else 0}*sin(on*2)*exp(-on/11)':y='ih/2-ih/zoom/2+{9 if n in (3,4,6,9) else 0}*cos(on*1.3)*exp(-on/9)':d={dur*30}:s=1080x1920:fps=30,noise=alls={16 if n==6 else 4}:allf=t+u"
+              if n in (1,7): filters+=f",drawtext=fontfile={F}:text='●':fontsize=38:fontcolor=0xff684d:x='835-635*min(t/{dur},0.52)/0.52+650*max(0,t/{dur}-0.52)/0.48':y='230+1250*t/{dur}':shadowcolor=red:shadowx=3:shadowy=3"
+              graph='[0:v]'+filters+'[bg];[bg][1:v]overlay=0:0,format=yuv420p'
+              if n in (1,3,7,10): graph+=',fade=t=in:st=0:d=0.095:color=0xf7ddae'
+              if n in (5,6,8,9):
+                  graph+=",drawbox=x=0:y=590:w=iw:h=17:color=0x61ffc6@0.4:t=fill:enable='lt(t,0.11)',drawbox=x=0:y=1310:w=iw:h=52:color=black@0.55:t=fill:enable='lt(t,0.075)'"
+              if n==6:
+                  graph+=f",drawtext=fontfile={F}:textfile=stamp.txt:fontsize=52:fontcolor=0xc6ffce:box=1:boxcolor=0x0e2119@0.9:boxborderw=14:x=65:y='1550+22*exp(-t*14)':enable='gte(t,0.16)',drawtext=fontfile={F}:text='REC':fontsize=31:fontcolor=0xff6368:x=66:y=1478:enable='lt(mod(t,1),0.7)'"
+              words=caption.split('|') if '|' in caption else caption.split(' ')
+              if '|' not in caption: words=[' '.join(words[:j+1]) for j in range(len(words))]
+              for j,line in enumerate(words):
+                  y=(735+j*120 if n in (0,11) else 170)
+                  size=94 if n in (0,11) else 65
+                  enable=f'gte(t,{j*.22})' if '|' in caption else (f'between(t,{j*.22},{(j+1)*.22-.001})' if j<len(words)-1 else f'gte(t,{j*.22})')
+                  graph+=f",drawtext=fontfile={F}:text='{line}':fontsize={size}:fontcolor={'0xffbe62' if j==len(words)-1 else 'white'}:x=(w-tw)/2:y={y}:borderw=3:bordercolor=black:enable='{enable}'"
+              ff('-i','plate.png','-i','layer.png','-filter_complex_threads',2,'-filter_complex',graph,'-t',dur,'-an','-c:v','libx264','-threads',4,'-preset','veryfast','-crf',27,f's{n}.mp4')
+          open('shots.txt','w').write(''.join(f"file s{n}.mp4\n" for n in range(len(shots))))
+          ff('-f','concat','-safe',0,'-i','shots.txt','-c','copy','visual.mp4')
+          lines=[(0,6,'हैदराबाद। एक शादी की रात। और दुल्हन का गहना... गायब।'),(9,6,'सुबह जब डब्बा खुला, पूरा घर हिला।'),(15,3,'पुलिस आई, सीसीटीवी चली।'),(18,4,'रात के तीन बजकर सत्तावन मिनट पर, एक औरत दिखी।'),(22,5,'सुराग सीधा बस स्टैंड।'),(27,4,'वहाँ चोर पकड़ी गई।'),(31,3,'और गहना वापस... दुल्हन के हाथ।'),(34,1,'केस बंद।')]
+          async def voice():
+              for i,(_,_,text) in enumerate(lines):
+                  for attempt in range(3):
+                      try:
+                          await edge_tts.Communicate(text,'hi-IN-MadhurNeural',rate='+5%').save(f'vo{i}.mp3'); break
+                      except Exception:
+                          if attempt==2: raise
+                          await asyncio.sleep(2)
+          asyncio.run(voice())
+          rate=24000; rng=random.Random(31); cues=[0,3,6,9,12,15,18,22,24,27,31,34]
+          with wave.open('score.wav','wb') as w:
+              w.setparams((1,2,rate,0,'NONE','not compressed'))
+              samples=array.array('h'); p=math.pi*2
+              for i in range(35*rate):
+                  t=i/rate; q=t-max(v for v in cues if v<=t)
+                  drone=.38*math.sin(p*48*t)+.17*math.sin(p*49.2*t)+.14*math.sin(p*72*t)
+                  pulse=.25*math.sin(p*57*t)*math.exp(-7*(t%.5))
+                  hit=.33*(math.sin(p*34*t)+.3*rng.uniform(-1,1))*math.exp(-8*q)
+                  samples.append(int(7200*(drone+pulse+hit)*min(1,(35-t)*3)))
+              w.writeframes(samples.tobytes())
+          args=['-i','visual.mp4','-i','score.wav']; graph=['[1:a]volume=0.38[bed]']; pads=['[bed]']
+          for i,(start,slot,_) in enumerate(lines):
+              args+=['-i',f'vo{i}.mp3']
+              dur=float(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'vo{i}.mp3']))
+              graph.append(f'[{i+2}:a]atempo={max(1,dur/(slot-.08)):.3f},adelay={start*1000}:all=1[v{i}]');pads.append(f'[v{i}]')
+          graph.append(''.join(pads)+f'amix=inputs={len(pads)}:duration=first:normalize=0,alimiter=limit=0.9[a]')
+          ff(*args,'-filter_complex',';'.join(graph),'-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart','Dulhan-ka-Gehna.mp4')
+          PY
+          python /tmp/render_doc.py
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate:format=duration Dulhan-ka-Gehna.mp4
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: Dulhan-ka-Gehna.mp4
+          if-no-files-found: error
