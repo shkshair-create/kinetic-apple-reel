@@ -25,3 +25,10 @@ The adapted imagery in this reel is shared under CC BY-SA 4.0.
 A silent 7.5-second Cappadocia sunrise reel, 1080 × 1920 at 60 fps.
 
 - [Hot air balloon at sunrise over Cappadocia, Turkey](https://commons.wikimedia.org/wiki/File:Hot_air_balloon_at_sunrise_over_Cappadocia%2C_Turkey.JPG) — MusikAnimal, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The balloon and terrain come from the same photograph; cropped, masked, retouched, graded and animated. The adapted reel is shared under CC BY-SA 4.0.
+
+
+## Sunehri shaam
+
+A 7-second silent vertical reel at 1080 × 1920, 30 fps. The sunflower and field share the original photograph and lighting.
+
+- [Field of Sunflowers (29050760887)](https://commons.wikimedia.org/wiki/File:Field_of_Sunflowers_(29050760887).jpg) — Heath Cajandig, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via Wikimedia Commons. Cropped, animated with a camera reframe, and overlaid with typography.
