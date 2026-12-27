@@ -1,0 +1,77 @@
+name: Render BUA documentary
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/bua_v1.yml']
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install pillow
+          curl -fL --retry 2 'https://raw.githubusercontent.com/mohdsohailbaig786-lab/file-bhejo/main/uploads/VID_20261226_185835_507.mp4' -o /tmp/bua-original.mp4
+          cat > /tmp/bua.py <<'PY'
+          import subprocess as s, math, json
+          from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageEnhance
+          def ff(*a): s.run(['ffmpeg','-hide_banner','-loglevel','error','-y',*map(str,a)],check=True)
+          ref='/tmp/bua-original.mp4'
+          dur=float(s.check_output(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=duration','-of','csv=p=0',ref]))
+          shots=[(0,'be4f46a6','title','BUA KIDNAPPED'),(2.3,'037800da','map','UTTAR PRADESH'),(4.45,'b7977602','red','AMAVAS KI RAAT'),(6.45,'5a1bc834','clean','GOVIND KA GHAR'),(9.95,'b7977602','slide','SAVITRI'),(13.65,'b7977602','detail',''),(15.25,'1fceea74','clean','POLICE COMPLAINT'),(17.75,'a0a7bde5','slide','100+ CCTV CAMERAS'),(20.65,'8ef1afd0','cctv','03:57 AM'),(23.65,'8ef1afd0','detail',''),(24.85,'1fe6ba01','slide','POLICE KI TALASH'),(26.15,'037800da','map','TALASH DELHI TAK'),(27.6,'61036647','clean','KASHMERE GATE'),(29.15,'6a055231','clean',''),(30.066667,'92f0f29a','clean',''),(31.55,'be4f46a6','end','BUA KIDNAPPED')]
+          W,H=1080,1920
+          fontpath='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+          def font(n): return ImageFont.truetype(fontpath,n)
+          plates=[]
+          for j,(start,key,mode,cap) in enumerate(shots):
+              im=Image.open('photo-'+key+'.jpg').convert('RGB'); im=ImageOps.fit(im,(W,H),Image.Resampling.LANCZOS)
+              im=ImageEnhance.Brightness(im).enhance(1.19 if mode=='cctv' else 1.07)
+              if mode=='cctv': im=ImageOps.colorize(ImageOps.grayscale(im),'#071d22','#d6f8eb')
+              if mode=='red': im=Image.blend(im,ImageOps.colorize(ImageOps.grayscale(im),'#19080a','#ffb35b'),.58)
+              d=ImageDraw.Draw(im,'RGBA')
+              for yy in range(305):
+                  d.line((0,yy,W,yy),fill=(0,0,0,round(123*(1-yy/305))))
+                  d.line((0,H-1-yy,W,H-1-yy),fill=(0,0,0,round(120*(1-yy/305))))
+              d.text((90,104),'CASE FILE  /  DRAMATIZED REENACTMENT',font=font(27),fill='#ffffff')
+              if mode in ('title','end'):
+                  d.rectangle((95,740,985,899),fill='#101010'); d.text((540,819),'BUA KIDNAPPED',anchor='mm',font=font(77),fill='white')
+                  d.rectangle((95,899,985,1032),fill='#faff39'); d.text((540,965),'2 MONTHS OLD',anchor='mm',font=font(75),fill='#111111')
+              elif mode=='cctv':
+                  for yy in range(0,H,10): d.line((0,yy,W,yy),fill=(0,15,20,35))
+                  d.rounded_rectangle((675,185,966,269),radius=14,fill='#b51824'); d.text((820,228),cap,anchor='mm',font=font(42),fill='white')
+                  d.text((91,205),'REC  /  CAM 03',font=font(37),fill='white')
+              elif cap:
+                  d.rectangle((90,1537,990,1565),fill='#d7192a'); d.rectangle((90,1565,990,1678),fill='#101218')
+                  d.text((540,1621),cap,anchor='mm',font=font(51),fill='white')
+              p=f'/tmp/bua-{j}.png'; im.save(p); plates.append(p)
+          parts=[]
+          for j,(start,key,mode,cap) in enumerate(shots):
+              a=round(start*30); b=round(shots[j+1][0]*30) if j+1<len(shots) else math.ceil(dur*30)
+              frames=b-a
+              punch='1.09+0.07*exp(-on/3)' if mode in ('title','detail','red','end') else '1.04+0.0008*on'
+              x='iw/2-iw/zoom/2'
+              if mode=='slide': x='(iw-iw/zoom)*(0.5+0.48*exp(-on/3))'
+              v=f"scale=2160:3840,zoompan=z='{punch}':x='{x}':y='ih/2-ih/zoom/2':d={frames}:s=1080x1920:fps=30,setsar=1,format=yuv420p"
+              if mode=='red': v+=',fade=t=in:s=0:n=3:color=0x460916'
+              if mode=='cctv': v+=',fade=t=in:s=0:n=2:color=0xd4f8e9'
+              if mode=='end': v+=f',fade=t=out:s={max(0,frames-10)}:n=10'
+              p=f'/tmp/bua-{j}.mp4'; ff('-i',plates[j],'-vf',v,'-filter_threads',2,'-frames:v',frames,'-an','-c:v','libx264','-threads',4,'-preset','veryfast','-crf',22,p); parts.append(p)
+          open('/tmp/bua-list','w').write(''.join('file '+p+'\n' for p in parts))
+          ff('-f','concat','-safe',0,'-i','/tmp/bua-list','-i',ref,'-map','0:v:0','-map','1:a:0','-c','copy','-movflags','+faststart','-shortest','bua_v1.mp4')
+          def audio_hash(p): return s.check_output(['ffmpeg','-loglevel','error','-i',p,'-map','0:a:0','-c','copy','-f','hash','-'])
+          assert audio_hash(ref)==audio_hash('bua_v1.mp4'), 'Audio stream mismatch'
+          s.run(['ffprobe','-v','error','-show_entries','stream=codec_name,width,height,r_frame_rate,duration','-of','json','bua_v1.mp4'],check=True)
+          PY
+          python /tmp/bua.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bua-v1
+          path: bua_v1.mp4
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f bua_v1.mp4
+          git commit -m 'Save rendered BUA MP4 for direct download'
+          git push
