@@ -1,0 +1,74 @@
+name: Render Yaadgaar V8
+on:
+  push:
+    paths: ['.github/workflows/character-v8.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render and validate
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg python3-pil python3-opencv fonts-dejavu-core
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image,ImageDraw,ImageFont,ImageOps,ImageFilter
+          import cv2,numpy as np,math,subprocess,json,functools
+          cv2.setNumThreads(2)
+          W,H=1080,1920
+          def img(n):return ImageOps.exif_transpose(Image.open('photo-'+n+'.jpg')).convert('RGB').resize((941,1672))
+          specs=[('fbc8aeaf',452,340,1642,[(358,438),(360,391),(382,352),(413,340),(450,344),(482,362),(499,392),(508,482),(529,521),(579,531),(609,565),(637,627),(650,682),(668,728),(668,770),(646,810),(599,837),(594,867),(611,947),(606,1080),(596,1271),(590,1380),(580,1420),(539,1447),(543,1502),(534,1553),(509,1562),(526,1605),(528,1629),(511,1641),(477,1640),(454,1628),(451,1573),(378,1572),(341,1553),(317,1500),(298,1444),(296,1372),(302,1303),(287,1243),(289,1172),(311,1061),(273,1042),(250,1017),(241,955),(237,853),(236,802),(267,759),(308,724),(305,700),(296,698),(310,663),(304,615),(312,582),(333,558),(368,549),(362,518),(365,477)]),('d9eaec06',414,218,1671,[(283,308),(292,264),(318,233),(352,219),(388,222),(416,242),(440,270),(455,313),(470,377),(489,415),(506,445),(537,468),(558,505),(573,543),(596,549),(597,572),(608,578),(602,625),(613,646),(629,659),(640,695),(636,732),(612,764),(578,788),(584,883),(590,1037),(598,1197),(602,1382),(584,1460),(550,1506),(558,1565),(526,1576),(505,1591),(520,1649),(521,1671),(446,1671),(432,1636),(423,1593),(347,1594),(299,1563),(268,1546),(272,1488),(236,1466),(209,1436),(180,1385),(149,1377),(128,1355),(112,1302),(109,1280),(149,1223),(192,1167),(228,1110),(258,1032),(219,1010),(195,982),(182,936),(181,873),(188,802),(214,752),(251,710),(282,677),(280,622),(260,662),(205,754),(184,755),(132,721),(107,686),(103,658),(73,637),(59,620),(59,600),(84,565),(126,535),(180,520),(249,483),(278,456),(299,392)]),('d71a14d6',469,134,1671,[(362,252),(370,200),(388,165),(416,144),(448,134),(483,139),(513,157),(532,192),(547,251),(551,302),(570,337),(585,361),(627,371),(652,400),(679,448),(694,502),(706,563),(716,628),(711,662),(686,699),(636,736),(645,806),(657,954),(658,1158),(651,1372),(638,1510),(632,1553),(600,1585),(571,1598),(509,1605),(487,1608),(503,1640),(507,1671),(430,1671),(420,1644),(421,1617),(376,1624),(310,1620),(285,1584),(259,1510),(247,1420),(247,1300),(264,1150),(289,1007),(257,996),(230,973),(218,936),(210,860),(206,764),(206,708),(234,661),(280,615),(301,590),(302,495),(306,445),(322,414),(344,398),(367,391),(381,345),(372,301)])]
+          poses=[]
+          for name,cx,top,foot,poly in specs:
+              rgb=img(name);m=Image.new('L',rgb.size);ImageDraw.Draw(m).polygon(poly,fill=255);m=m.filter(ImageFilter.GaussianBlur(1.1));ob=rgb.convert('RGBA');ob.putalpha(m)
+              s=710/(foot-top);mat=np.float32([[s,0,270-cx*s],[0,s,48-top*s]])
+              poses.append(cv2.warpAffine(np.array(ob),mat,(540,790)))
+          bg=img('33e19a6d').filter(ImageFilter.GaussianBlur(12));Sx,Sy=np.meshgrid(np.arange(540,dtype=np.float32),np.arange(790,dtype=np.float32))
+          grays=[cv2.cvtColor(p,cv2.COLOR_RGBA2GRAY) for p in poses]
+          def flow(a,b):return np.clip(cv2.calcOpticalFlowFarneback(a,b,None,.5,5,35,4,7,1.5,0),-62,62)
+          fs=[(flow(grays[i],grays[i+1]),flow(grays[i+1],grays[i])) for i in range(2)]
+          @functools.lru_cache(maxsize=256)
+          def font(sz,b):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif'+('-Bold' if b else '')+'.ttf',sz)
+          def sm(v):v=max(0,min(1,v));return v*v*(3-2*v)
+          def rem(a,x,y):return cv2.remap(a,x.astype('float32'),y.astype('float32'),cv2.INTER_LINEAR)
+          shade=Image.new('RGBA',(W,H));d=ImageDraw.Draw(shade)
+          for y in range(H):d.line((0,y,W,y),fill=(30,15,13,int(125*max(0,(y-1280)/640))))
+          out='yaadgaar-v8.mp4';p=subprocess.Popen(['ffmpeg','-v','warning','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1080x1920','-r','30','-i','-','-an','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out],stdin=subprocess.PIPE)
+          for n in range(225):
+              t=n/30;k=sm((t-1.8)/1.15) if t<3.5 else sm((t-3.5)/1.22);j=int(t>=3.5);a,b=fs[j];walk=1-sm((t-3.45)/1.34);phase=t*math.tau*1.20
+              sway=10*walk*np.sin(phase-Sy*.009)*np.clip((Sy-400)/360,0,1)+9*np.sin(t*4-Sy*.026)*np.exp(-((Sx-138)/94)**2-((Sy-244)/126)**2)
+              step=12*walk*np.sin(phase+np.where(Sx<270,0,math.pi))*np.clip((Sy-630)/122,0,1)
+              if k<=0:ob=rem(poses[j],Sx-sway,Sy-step)
+              elif k>=1:ob=rem(poses[j+1],Sx-sway,Sy-step)
+              else:
+                  one=rem(poses[j],Sx-sway-k*a[:,:,0],Sy-step-k*a[:,:,1]);two=rem(poses[j+1],Sx-sway-(1-k)*b[:,:,0],Sy-step-(1-k)*b[:,:,1]);ob=cv2.addWeighted(one,1-k,two,k,0)
+              zoom=1.10+.014*t;hh=1672/zoom;ww=hh*W/H;cx=456+3*t;cy=837-2*t
+              im=bg.resize((W,H),Image.Resampling.BICUBIC,box=(cx-ww/2,cy-hh/2,cx+ww/2,cy+hh/2)).convert('RGBA')
+              sc=1.53+.31*sm(t/4.8);x=int(475+77*sm(t/4.8)+17*walk*math.sin(phase/2));foot=int(1620+158*sm(t/4.8)-11*walk*abs(math.sin(phase)))
+              art=Image.fromarray(ob).resize((int(540*sc),int(790*sc)),Image.Resampling.BICUBIC);sh=Image.new('RGBA',(390,94));sd=ImageDraw.Draw(sh);sd.ellipse((35,23,355,70),fill=(32,15,10,115));im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(17)),(x-195,foot-37));im.alpha_composite(art,(x-art.width//2,foot-int(758*sc)));im.alpha_composite(shade)
+              ink=Image.new('RGBA',(W,H));d=ImageDraw.Draw(ink)
+              def word(text,start,y,size,bold=False):
+                  k=sm((t-start)/.36)
+                  if not k:return 0
+                  f=font(int(size*(.8+.2*k)),bold);y+=49*(1-k);d.text((542,y+5),text,font=f,anchor='mm',fill=(22,11,10,int(210*k)));d.text((540,y),text,font=f,anchor='mm',fill=(255,226,180,int(255*k)));return d.textlength(text,font=f)
+              if t<2.5:word('Har',.12,1480,108);word('boond',.61,1625,146,True)
+              elif t<5:
+                  word('Nahi',2.63,1480,108)
+                  if t<4.25:
+                      ln=word('Maamooli',3.02,1625,137,True)
+                      if t>=3.65 and ln:d.line((540-ln/2,1641,540-ln/2+ln*sm((t-3.65)/.31),1608),fill=(255,138,82,255),width=11)
+                  else:word('Khaas',4.25,1625,153,True)
+              else:word('Pal',5.12,1480,108);word('Yaadgaar',5.59,1625,140,True)
+              im.alpha_composite(ink);p.stdin.write(im.convert('RGB').tobytes())
+          p.stdin.close();assert p.wait()==0
+          j=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',out]));[v]=j['streams'];assert (v['codec_type'],v['width'],v['height'],v['r_frame_rate'])==('video',1080,1920,'30/1');assert float(j['format']['duration'])==7.5
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yaadgaar-v8-mp4
+          path: yaadgaar-v8.mp4
+          if-no-files-found: error
