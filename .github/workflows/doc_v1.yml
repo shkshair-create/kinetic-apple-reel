@@ -62,17 +62,18 @@ jobs:
               ff('-i','plate.png','-i','layer.png','-filter_complex_threads',2,'-filter_complex',graph,'-t',dur,'-an','-c:v','libx264','-threads',4,'-preset','veryfast','-crf',27,f's{n}.mp4')
           open('shots.txt','w').write(''.join(f"file s{n}.mp4\n" for n in range(len(shots))))
           ff('-f','concat','-safe',0,'-i','shots.txt','-c','copy','visual.mp4')
-          lines=[(0,1.75,'حیدرآباد۔'),(1.85,2.10,'ایک شادی کی رات۔'),(4.0,2.85,'اور دلہن کا گہنا۔ غائب۔'),(7.15,4.65,'صبح جب ڈبہ کھلا، پورا گھر ہِلا۔'),(12.05,3.75,'پولیس آئی، سی سی ٹی وی چلی۔'),(16.05,3.85,'رات کے تین بج کر ستاون منٹ پر، ایک عورت دِکھی۔'),(20.05,3.25,'سُراغ سیدھا بس اسٹینڈ۔'),(23.45,4.25,'وہاں چور پکڑی گئی۔'),(28.0,2.9,'اور گہنا واپس۔ دلہن کے ہاتھ۔'),(30.95,1.0,'کیس بند۔')]
+          lines=[(0,1.75,'حیدرآباد۔'),(1.85,2.10,'ایک شادی کی رات۔'),(4.0,2.85,'اور دلہن کا گہنا… غائب۔'),(7.15,4.65,'صبح جب ڈبہ کھلا، پورا گھر ہِلا۔'),(12.05,3.75,'پولیس آئی، سی سی ٹی وی چلی۔'),(16.05,3.85,'رات کے تین بج کر ستاون منٹ پر، ایک عورت دِکھی۔'),(20.05,3.25,'سُراغ سیدھا بس اسٹینڈ۔'),(23.45,4.25,'وہاں چور پکڑی گئی۔'),(28.0,2.9,'اور گہنا واپس… دلہن کے ہاتھ۔'),(30.95,1.0,'کیس بند۔')]
+          delivery=[('-13%','-12Hz'),('-9%','-8Hz'),('-18%','-15Hz'),('-6%','-7Hz'),('+8%','+2Hz'),('-6%','-10Hz'),('+4%','-3Hz'),('+7%','+0Hz'),('-14%','-12Hz'),('-14%','-16Hz')]
           async def voice():
               for i,(_,_,text) in enumerate(lines):
                   for attempt in range(5):
                       try:
-                          await edge_tts.Communicate(text,'ur-PK-AsadNeural',rate='-10%',pitch='-8Hz').save(f'vo{i}.mp3'); break
+                          await edge_tts.Communicate(text,'ur-PK-AsadNeural',rate=delivery[i][0],pitch=delivery[i][1]).save(f'vo{i}.mp3'); break
                       except Exception:
                           if attempt==4: raise
                           await asyncio.sleep(2+attempt*2)
           asyncio.run(voice())
-          print('NARRATOR: Edge TTS ur-PK-AsadNeural, rate -10%, pitch -8 Hz',flush=True)
+          print('NARRATOR: Edge TTS ur-PK-AsadNeural, phrase-specific rate and pitch',flush=True)
           rate=24000; rng=random.Random(31); cues=[0,2,4,7,10,13,16,20,22,25,28,31]
           with wave.open('score.wav','wb') as w:
               w.setparams((1,2,rate,0,'NONE','not compressed'))
@@ -89,7 +90,7 @@ jobs:
               args+=['-i',f'vo{i}.mp3']
               dur=float(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'vo{i}.mp3']))
               tempo=max(0.90,min(1.65,dur/(slot-.12)))
-              graph.append(f'[{i+2}:a]atempo={tempo:.3f},highpass=f=65,bass=f=130:g=2.6,acompressor=threshold=0.12:ratio=2.2:attack=12:release=100:makeup=1.35,pan=stereo|c0=c0|c1=c0,aecho=0.92:0.92:29|43:0.075|0.055,atrim=duration={slot},afade=t=out:st={slot-.055}:d=0.055,adelay={round(start*1000)}:all=1[v{i}]');pads.append(f'[v{i}]')
+              graph.append(f'[{i+2}:a]atempo={tempo:.3f},highpass=f=65,bass=f=130:g=2.6,acompressor=threshold=0.12:ratio=2.2:attack=12:release=100:makeup=1.35,pan=stereo|c0=c0|c1=c0,adelay=0|9,aecho=0.92:0.92:29|43:0.075|0.055,atrim=duration={slot},afade=t=out:st={slot-.055}:d=0.055,adelay={round(start*1000)}:all=1[v{i}]');pads.append(f'[v{i}]')
           graph.append(''.join(pads)+f'amix=inputs={len(pads)}:duration=first:normalize=0,alimiter=limit=0.9[a]')
           ff(*args,'-filter_complex',';'.join(graph),'-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart','Dulhan-ka-Gehna-Asad.mp4')
           PY
