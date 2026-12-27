@@ -1,0 +1,68 @@
+name: Character V9
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/character-v9.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg python3-pil python3-opencv fonts-dejavu-core
+      - name: Render and verify video
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import cv2 as c, numpy as n, subprocess as sp, json, math
+          from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
+          W,H=540,960
+          c.setNumThreads(2)
+          def photo(k):
+           return n.asarray(ImageOps.fit(Image.open('photo-'+k+'.jpg').convert('RGB'),(W,H)))
+          keys='fbc8aeaf 3602a998 de3f4bba d93f0884 f618813c be660c5e d9eaec06 b36fd60a b422316d d71a14d6 f41fdf0e'.split()
+          boxes=[(222,332,676,1650),(200,330,742,1657),(195,305,697,1659),(135,331,675,1652),(180,320,677,1659),(162,210,653,1672),(48,209,652,1672),(64,218,722,1672),(173,124,720,1672),(194,123,729,1672),(180,52,725,1664)]
+          plate=photo('33e19a6d'); poses=[]
+          x,y=n.meshgrid(n.arange(W,dtype=n.float32),n.arange(H,dtype=n.float32))
+          for k,(l,t,r,b) in zip(keys,boxes):
+           im=photo(k); mask=n.zeros((H,W),n.uint8); L,T,R,B=[int(v*s) for v,s in zip((l,t,r,b),(W/941,H/1672,W/941,H/1672))]; B=min(H-1,B)
+           c.grabCut(im,mask,(L,T,R-L,B-T),n.zeros((1,65)),n.zeros((1,65)),4,c.GC_INIT_WITH_RECT)
+           alpha=(mask%2).astype(n.uint8); _,ids,stats,_=c.connectedComponentsWithStats(alpha); alpha=(ids==1+stats[1:,4].argmax()).astype(n.uint8)
+           for row in range(B,min(H,B+3)):alpha[row]=alpha[B-1]
+           alpha=c.GaussianBlur(alpha.astype(n.float32),(5,5),.85)
+           shadow=n.exp(-((x-W*.52)/65)**2-((y-H*.97)/9)**2)*.22
+           bg=plate*(1-shadow[:,:,None]); poses.append(n.uint8(n.clip(im*alpha[:,:,None]+bg*(1-alpha[:,:,None]),0,255)))
+          flow=c.DISOpticalFlow_create(c.DISOPTICAL_FLOW_PRESET_MEDIUM); gray=[c.cvtColor(p,c.COLOR_RGB2GRAY) for p in poses]
+          f=[(flow.calc(a,b,None),flow.calc(b,a,None)) for a,b in zip(gray,gray[1:])]
+          def ease(t):return t*t*(3-2*t)
+          def warp(im,d,u):return c.remap(im,x-d[:,:,0]*u,y-d[:,:,1]*u,c.INTER_LINEAR,borderMode=c.BORDER_REFLECT)
+          font='/usr/share/fonts/truetype/dejavu/DejaVuSerif'
+          starts=[0,.53,1.16,1.84,2.49,3.11,3.73,4.32,5.05,5.84,6.74,7.8]
+          p=sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pixel_format','rgb24','-video_size','1080x1920','-framerate','30','-i','-','-an','-c:v','libx264','-preset','fast','-crf','19','-pix_fmt','yuv420p','-movflags','+faststart','yaadgaar-v9.mp4'],stdin=sp.PIPE)
+          for i in range(234):
+           t=i/30;j=min(10,int(n.searchsorted(starts,t,side='right')-1));u=ease((t-starts[j])/(starts[j+1]-starts[j])); im=poses[j]
+           if j<10:
+            a,b=f[j];im=c.addWeighted(warp(im,a,u),1-u,warp(poses[j+1],b,1-u),u,0)
+           z=1.005+.021*ease(t/7.8); im=c.warpAffine(im,n.float32([[z,0,(1-z)*W*.49],[0,z,(1-z)*H*.94]]),(W,H),borderMode=c.BORDER_REFLECT)
+           im=Image.fromarray(im).resize((1080,1920),Image.Resampling.LANCZOS).convert('RGBA'); ov=Image.new('RGBA',im.size);d=ImageDraw.Draw(ov)
+           def word(s,at,yy,size,bold=False,cross=False):
+            if t<at:return
+            q=min(1,(t-at)/.32); e=1-(1-q)**3; ft=ImageFont.truetype(font+('-Bold' if bold else '')+'.ttf',round(size*(.8+.2*e))); yy+=round(24*(1-e)); a=round(255*e); d.text((542,yy+5),s,font=ft,anchor='mm',fill=(20,9,4,int(a*.83)),stroke_width=2);d.text((540,yy),s,font=ft,anchor='mm',fill=(255,226,180,a));
+            if cross and t>=3.65:
+             tw=d.textlength(s,font=ft);d.line((540-tw/2,yy,540-tw/2+tw*min(1,(t-3.65)/.23),yy-8),fill=(255,152,66,255),width=8)
+           if t<2.5:word('Har',.12,1480,72);word('boond',.61,1625,126,True)
+           elif t<5:
+            word('Nahi',2.63,1480,72)
+            if t<4.25:word('Maamooli',3.02,1625,110,True,True)
+            else:word('Khaas',4.25,1625,126,True)
+           else:word('Pal',5.12,1480,72);word('Yaadgaar',5.59,1625,144,True)
+           p.stdin.write(Image.alpha_composite(im,ov).convert('RGB').tobytes())
+          p.stdin.close();assert p.wait()==0
+          s=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json','yaadgaar-v9.mp4']));v,=s['streams'];assert (v['width'],v['height'],v['avg_frame_rate'],v['codec_type'])==(1080,1920,'30/1','video'); assert 7.5<=float(s['format']['duration'])<=8;print('Verified 1080x1920 30fps 7.8s video-only')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yaadgaar-v9-mp4
+          path: yaadgaar-v9.mp4
+          if-no-files-found: error
