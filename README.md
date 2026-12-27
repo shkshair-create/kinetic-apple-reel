@@ -42,3 +42,8 @@ A silent 7-second, 1080 × 1920, 30 fps reel.
 - [Sunflower field at sunset](https://commons.wikimedia.org/wiki/File:Sunflower_field_at_sunset.jpg) — Summer Stock, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Cropped to portrait.
 
 The adapted reel is shared under CC BY-SA 3.0.
+
+
+## Yaadgaar · V6
+
+The three approved scene images are AI-generated: [orchard](photo-33e19a6d.jpg), [orange close-up](photo-75acfb6f.jpg), and [juice burst](photo-37abee28.jpg). Pillow and FFmpeg animate them as three 2.5-second beats with one typography and motion style. Output: silent 1080 × 1920 MP4, 30 fps.
