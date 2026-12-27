@@ -3,10 +3,13 @@ on:
   push:
     paths: ['.github/workflows/bua_analysis.yml']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   analyze:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y ffmpeg
           curl -fL --retry 2 'https://raw.githubusercontent.com/mohdsohailbaig786-lab/file-bhejo/main/uploads/VID_20261226_185835_507.mp4' -o reference.mp4
@@ -19,3 +22,8 @@ jobs:
         with:
           name: bua-reference-analysis
           path: analysis/
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f analysis/
+          git commit -m 'Add BUA reference analysis files' && git push
