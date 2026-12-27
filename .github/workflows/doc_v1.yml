@@ -62,8 +62,8 @@ jobs:
               ff('-i','plate.png','-i','layer.png','-filter_complex_threads',2,'-filter_complex',graph,'-t',dur,'-an','-c:v','libx264','-threads',4,'-preset','veryfast','-crf',27,f's{n}.mp4')
           open('shots.txt','w').write(''.join(f"file s{n}.mp4\n" for n in range(len(shots))))
           ff('-f','concat','-safe',0,'-i','shots.txt','-c','copy','visual.mp4')
-          lines=[(0,1.75,'حیدرآباد۔'),(1.85,2.10,'ایک شادی کی رات۔'),(4.0,2.85,'اور دلہن کا گہنا… غائب۔'),(7.15,4.65,'صبح جب ڈبہ کھلا، پورا گھر ہِلا۔'),(12.05,3.75,'پولیس آئی، سی سی ٹی وی چلی۔'),(16.05,3.85,'رات کے تین بج کر ستاون منٹ پر، ایک عورت دِکھی۔'),(20.05,3.25,'سُراغ سیدھا بس اسٹینڈ۔'),(23.45,4.25,'وہاں چور پکڑی گئی۔'),(28.0,2.9,'اور گہنا واپس… دلہن کے ہاتھ۔'),(30.95,1.0,'کیس بند۔')]
-          delivery=[('-13%','-12Hz'),('-9%','-8Hz'),('-18%','-15Hz'),('-6%','-7Hz'),('+8%','+2Hz'),('-6%','-10Hz'),('+4%','-3Hz'),('+7%','+0Hz'),('-14%','-12Hz'),('-14%','-16Hz')]
+          lines=[(0,1.75,'حیدرآباد۔'),(1.85,2.10,'ایک شادی کی رات۔'),(4.0,1.85,'اور دلہن کا گہنا…'),(5.96,1.00,'غائب۔'),(7.15,4.65,'صبح جب ڈبہ کھلا، پورا گھر ہِلا۔'),(12.05,3.75,'پولیس آئی، سی سی ٹی وی چلی۔'),(16.05,3.85,'رات کے تین بج کر ستاون منٹ پر، ایک عورت دِکھی۔'),(20.05,3.25,'سُراغ سیدھا بس اسٹینڈ۔'),(23.45,4.25,'وہاں چور پکڑی گئی۔'),(28.0,2.9,'اور گہنا واپس… دلہن کے ہاتھ۔'),(30.83,1.17,'کیس بند۔')]
+          delivery=[('-13%','-12Hz'),('-9%','-8Hz'),('-15%','-13Hz'),('-19%','-18Hz'),('-6%','-7Hz'),('+8%','+2Hz'),('-6%','-10Hz'),('+4%','-3Hz'),('+7%','+0Hz'),('-14%','-12Hz'),('-14%','-16Hz')]
           async def voice():
               for i,(_,_,text) in enumerate(lines):
                   for attempt in range(5):
@@ -85,12 +85,13 @@ jobs:
                   hit=.33*(math.sin(p*34*t)+.3*rng.uniform(-1,1))*math.exp(-8*q)
                   samples.append(int(7200*(drone+pulse+hit)*min(1,(32-t)*3)))
               w.writeframes(samples.tobytes())
-          args=['-i','visual.mp4','-i','score.wav']; graph=['[1:a]volume=0.38,aformat=channel_layouts=stereo[bed]']; pads=['[bed]']
+          args=['-i','visual.mp4','-i','score.wav']; graph=["[1:a]asplit=2[base][low];[base]volume=0.38,aformat=channel_layouts=stereo[mainbed];[low]lowpass=f=58,volume='0.10*(between(t,3.8,7.15)+between(t,15.6,19.9)+between(t,30.6,32))':eval=frame,aformat=channel_layouts=stereo[suspense];[mainbed][suspense]amix=inputs=2:normalize=0[bed]"]; pads=['[bed]']
           for i,(start,slot,_) in enumerate(lines):
               args+=['-i',f'vo{i}.mp3']
               dur=float(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'vo{i}.mp3']))
               tempo=max(0.90,min(1.65,dur/(slot-.12)))
-              graph.append(f'[{i+2}:a]atempo={tempo:.3f},highpass=f=65,bass=f=130:g=2.6,acompressor=threshold=0.12:ratio=2.2:attack=12:release=100:makeup=1.35,pan=stereo|c0=c0|c1=c0,adelay=0|9,aecho=0.92:0.92:29|43:0.075|0.055,atrim=duration={slot},afade=t=out:st={slot-.055}:d=0.055,adelay={round(start*1000)}:all=1[v{i}]');pads.append(f'[v{i}]')
+              room='29|43|115:0.075|0.055|0.13' if i in (3,10) else '29|43:0.075|0.055'
+              graph.append(f'[{i+2}:a]atempo={tempo:.3f},highpass=f=65,bass=f=125:g=3.6,acompressor=threshold=0.12:ratio=2.2:attack=12:release=100:makeup=1.35,pan=stereo|c0=c0|c1=c0,adelay=0|9,aecho=0.92:0.92:{room},atrim=duration={slot},afade=t=out:st={slot-.055}:d=0.055,adelay={round(start*1000)}:all=1[v{i}]');pads.append(f'[v{i}]')
           graph.append(''.join(pads)+f'amix=inputs={len(pads)}:duration=first:normalize=0,alimiter=limit=0.9[a]')
           ff(*args,'-filter_complex',';'.join(graph),'-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart','Dulhan-ka-Gehna-Asad.mp4')
           PY
