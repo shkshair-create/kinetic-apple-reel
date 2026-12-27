@@ -1,0 +1,21 @@
+name: BUA reference analysis
+on:
+  push:
+    paths: ['.github/workflows/bua_analysis.yml']
+  workflow_dispatch:
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          curl -fL --retry 2 'https://raw.githubusercontent.com/mohdsohailbaig786-lab/file-bhejo/main/uploads/VID_20261226_185835_507.mp4' -o reference.mp4
+          mkdir analysis
+          ffprobe -v error -show_streams -show_format reference.mp4 > analysis/metadata.txt
+          ffmpeg -i reference.mp4 -vn -b:a 96k analysis/reference.mp3
+          ffmpeg -i reference.mp4 -vf "select='gt(scene,0.30)',showinfo" -an -f null - 2> analysis/cuts.txt
+          ffmpeg -i reference.mp4 -vf 'fps=1/4,scale=480:-2' -frames:v 10 analysis/frame-%02d.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bua-reference-analysis
+          path: analysis/
