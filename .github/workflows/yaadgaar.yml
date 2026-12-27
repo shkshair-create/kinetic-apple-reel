@@ -1,0 +1,58 @@
+name: Render Yaadgaar V6
+on:
+  push:
+    paths: ['.github/workflows/yaadgaar.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render and validate
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg python3-pil fonts-dejavu-core
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image,ImageDraw,ImageFont,ImageOps
+          import math,subprocess,json,functools
+          W,H=1080,1920
+          stills=[ImageOps.exif_transpose(Image.open(f)).convert('RGB') for f in ['photo-33e19a6d.jpg','photo-75acfb6f.jpg','photo-37abee28.jpg']]
+          vign=Image.new('RGBA',(W,H));d=ImageDraw.Draw(vign)
+          for y in range(H):d.line((0,y,W,y),fill=(27,14,15,int(155*max(0,(y-1220)/700))))
+          glow=Image.new('L',(135,240));glow.putdata([int(45*math.exp(-((x-37)/45)**2-((y-99)/54)**2)) for y in range(240) for x in range(135)]);glow=glow.resize((W,H),Image.Resampling.BILINEAR)
+          @functools.lru_cache(maxsize=256)
+          def font(size,bold):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif'+('-Bold' if bold else '')+'.ttf',size)
+          out='yaadgaar-v6.mp4';p=subprocess.Popen(['ffmpeg','-v','warning','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1080x1920','-r','30','-i','-','-an','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out],stdin=subprocess.PIPE)
+          def sm(x):x=max(0,min(1,x));return x*x*(3-2*x)
+          for n in range(225):
+              j=n//75;a=(n%75)/30;im0=stills[j];sw,sh=im0.size
+              pulse=-.07*math.exp(-9*a)*math.cos(20*a);z=1.10+.038*a+pulse
+              h=min(sh,sw*H/W)/z;w=h*W/H;cx=sw*(.503+.008*a);cy=sh*(.5-.007*a)
+              im=im0.resize((W,H),Image.Resampling.BICUBIC,box=(cx-w/2,cy-h/2,cx+w/2,cy+h/2)).convert('RGBA');im.alpha_composite(vign)
+              light=Image.new('RGBA',(W,H),(255,185,105));light.putalpha(glow.point(lambda v:int(v*math.exp(-9*a))));im.alpha_composite(light)
+              ink=Image.new('RGBA',(W,H));d=ImageDraw.Draw(ink)
+              def word(text,start,y,size,bold=False):
+                  k=sm((a-start)/.36)
+                  if k==0:return
+                  f=font(int(size*(.80+.20*k)),bold);y+=52*(1-k);d.text((542,y+5),text,font=f,anchor='mm',fill=(22,11,10,int(210*k)));d.text((540,y),text,font=f,anchor='mm',fill=(255,226,180,int(255*k)));return d.textlength(text,font=f)
+              if j==0:word('Har',.12,1480,108);word('boond',.61,1625,146,True)
+              if j==1:
+                  word('Nahi',.14,1480,108)
+                  if a<1.69:
+                      ln=word('Maamooli',.55,1625,137,True)
+                      if ln and a>=1.15:
+                          k=sm((a-1.15)/.29);d.line((540-ln/2,1641,540-ln/2+ln*k,1608),fill=(255,138,82,255),width=11)
+                  else:word('Khaas',1.69,1625,153,True)
+              if j==2:word('Pal',.12,1480,108);word('Yaadgaar',.59,1625,140,True)
+              im.alpha_composite(ink);p.stdin.write(im.convert('RGB').tobytes())
+          p.stdin.close();assert p.wait()==0
+          j=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',out]));[v]=j['streams'];assert (v['codec_type'],v['width'],v['height'],v['r_frame_rate'])==('video',1080,1920,'30/1');assert float(j['format']['duration'])==7.5
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yaadgaar-v6-mp4
+          path: yaadgaar-v6.mp4
+          if-no-files-found: error
