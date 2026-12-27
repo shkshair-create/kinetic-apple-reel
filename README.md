@@ -52,3 +52,8 @@ The three approved scene images are AI-generated: [orchard](photo-33e19a6d.jpg),
 ## Yaadgaar · V8
 
 The three approved character keyframes are AI-generated: [walking, head down](photo-fbc8aeaf.jpg), [mid-turn](photo-d9eaec06.jpg), and [smile](photo-d71a14d6.jpg). The character is isolated and animated over one warm orchard background. Server-side render: 7.5 seconds, 1080×1920, 30 fps, silent.
+
+
+## V9 — Yaadgaar
+
+The approved character keyframes and orchard plate are AI-generated. V9 composites the approved walking, turning, and smiling poses against one fixed orchard plate; the separate tight portrait was omitted to preserve spatial continuity. The two rejected frames are not used. Character V9 renders a silent 1080 × 1920, 30 fps MP4 on GitHub Actions.
