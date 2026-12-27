@@ -32,3 +32,13 @@ A silent 7.5-second Cappadocia sunrise reel, 1080 × 1920 at 60 fps.
 A 7-second silent vertical reel at 1080 × 1920, 30 fps. The sunflower and field share the original photograph and lighting.
 
 - [Field of Sunflowers (29050760887)](https://commons.wikimedia.org/wiki/File:Field_of_Sunflowers_(29050760887).jpg) — Heath Cajandig, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via Wikimedia Commons. Cropped, animated with a camera reframe, and overlaid with typography.
+
+
+## Taaza rang
+
+A silent 7-second, 1080 × 1920, 30 fps reel.
+
+- [Orange-Fruit-Pieces](https://commons.wikimedia.org/wiki/File:Orange-Fruit-Pieces.jpg) — Evan-Amos, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Masked, warm-graded and animated.
+- [Sunflower field at sunset](https://commons.wikimedia.org/wiki/File:Sunflower_field_at_sunset.jpg) — Summer Stock, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Cropped to portrait.
+
+The adapted reel is shared under CC BY-SA 3.0.
